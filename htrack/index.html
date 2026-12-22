@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07080a">
+<meta name="description" content="H-Track — تطبيق شخصي متكامل لإدارة الإنجاز والحياة اليومية: المهام، جدول الدراسة، تتبع الوقت، الأهداف والإحصائيات.">
+<title>H-Track — إدارة الإنجاز والحياة</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&family=Amiri:wght@700&display=swap">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/layout.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/pages.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-tasks" viewBox="0 0 24 24"><path d="M9 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-4"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m3.5 13 2 2 4-4"/><path d="M12 12.5h6M12 16.5h4"/></symbol>
+    <symbol id="i-schedule" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="17" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4M8 13h3M8 17h3M15 13h3M15 17h3"/></symbol>
+    <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="8"/><path d="M12 9.5v4l2.5 2M9.5 1.5h5M18.5 6.5l2-2"/></symbol>
+    <symbol id="i-goal" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4"/></symbol>
+    <symbol id="i-stats" viewBox="0 0 24 24"><path d="M3 3v18h18"/><rect x="7" y="12" width="3.2" height="6" rx="1"/><rect x="13" y="7" width="3.2" height="11" rx="1"/><rect x="19" y="14" width="2.4" height="4" rx="1" transform="translate(-4 -2)"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M14.5 6.5 17.5 9.5"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 6.5h16M9.5 6.5V4.5h5v2M6.5 6.5 7.5 20a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1l1-13.5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5 19 12 7 19.5z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="4.5" width="4" height="15" rx="1"/><rect x="13.5" y="4.5" width="4" height="15" rx="1"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5.5" y="5.5" width="13" height="13" rx="2"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6.5V12l3.5 2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 2.5s5 4.2 5 8.5a5 5 0 0 1-10 0c0-1.6.8-3 1.6-4 .3 1.4 1 2.3 1.9 2.3 1.3 0 1.6-1.3 1.3-3.2A13 13 0 0 0 12 2.5Z"/><path d="M7 13.5A5 5 0 0 0 12 21a5 5 0 0 0 5-7.5"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-1.5 3.5L16 11H5"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4.5h6a3 3 0 0 1 2 2.5 3 3 0 0 1 2-2.5h6v15h-6a2.6 2.6 0 0 0-2 1.5 2.6 2.6 0 0 0-2-1.5H4z"/><path d="M12 7v13"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></symbol>
+  </defs>
+</svg>
+
+<div class="bg-decor" aria-hidden="true">
+  <span class="glow glow-a"></span>
+  <span class="glow glow-b"></span>
+  <span class="grid-lines"></span>
+</div>
+
+<div class="app" id="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark"><svg class="ic"><use href="#i-flame"/></svg></div>
+      <div class="brand-text">
+        <strong>H-Track</strong>
+        <span>إدارة الإنجاز</span>
+      </div>
+    </div>
+
+    <nav class="nav" id="mainNav" aria-label="التنقل الرئيسي">
+      <a class="nav-item" href="#/home" data-page="home"><svg class="ic"><use href="#i-home"/></svg><span>الرئيسية</span></a>
+      <a class="nav-item" href="#/tasks" data-page="tasks"><svg class="ic"><use href="#i-tasks"/></svg><span>المهام اليومية</span></a>
+      <a class="nav-item" href="#/schedule" data-page="schedule"><svg class="ic"><use href="#i-schedule"/></svg><span>جدول الدراسة</span></a>
+      <a class="nav-item" href="#/timer" data-page="timer"><svg class="ic"><use href="#i-timer"/></svg><span>تتبع الوقت</span></a>
+      <a class="nav-item" href="#/goals" data-page="goals"><svg class="ic"><use href="#i-goal"/></svg><span>الأهداف</span></a>
+      <a class="nav-item" href="#/stats" data-page="stats"><svg class="ic"><use href="#i-stats"/></svg><span>الإحصائيات</span></a>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="mini-clock">
+        <svg class="ic"><use href="#i-clock"/></svg>
+        <div>
+          <strong id="sideClock">--:--</strong>
+          <span id="sideDate"></span>
+        </div>
+      </div>
+      <p class="tip">اختصار: <kbd>N</kbd> مهمة جديدة · <kbd>T</kbd> المؤقت</p>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn only-mobile" id="btnMenu" aria-label="القائمة"><svg class="ic"><use href="#i-menu"/></svg></button>
+      <div class="topbar-title">
+        <p class="eyebrow" id="topEyebrow">لوحة التحكم</p>
+        <h2 id="topTitle">الرئيسية</h2>
+      </div>
+      <div class="topbar-actions">
+        <div class="today-pill" id="todayPill"><svg class="ic"><use href="#i-clock"/></svg><span></span></div>
+        <button class="btn btn-primary btn-sm" id="btnQuickAdd"><svg class="ic"><use href="#i-plus"/></svg><span>مهمة جديدة</span></button>
+      </div>
+    </header>
+
+    <main class="content" id="content">
+
+      <section class="page" data-page="home">
+        <div class="hero card">
+          <div class="hero-main">
+            <p class="eyebrow">لوحة الإنجاز</p>
+            <h1 id="heroGreeting">مرحباً بك في H-Track</h1>
+            <p class="hero-sub" id="heroDate"></p>
+            <div class="hero-actions">
+              <button class="btn btn-primary" data-nav="tasks"><svg class="ic"><use href="#i-tasks"/></svg><span>مهامي اليوم</span></button>
+              <button class="btn btn-ghost" data-nav="timer"><svg class="ic"><use href="#i-play"/></svg><span>ابدأ المؤقت</span></button>
+              <button class="btn btn-ghost" data-nav="goals"><svg class="ic"><use href="#i-goal"/></svg><span>أهدافي</span></button>
+              <button class="btn btn-ghost" id="btnSeedDemo" style="display:none"><svg class="ic"><use href="#i-flame"/></svg><span>تعبئة بيانات تجريبية</span></button>
+            </div>
+          </div>
+          <div class="hero-ring">
+            <canvas id="homeRing" width="260" height="260" aria-label="نسبة إكمال المهام اليوم"></canvas>
+            <div class="ring-center">
+              <strong id="homeRingPct">0%</strong>
+              <span>نسبة الإكمال</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="stat-grid" id="homeStats"></div>
+
+        <div class="grid-2">
+          <section class="card">
+            <header class="card-head"><h3>مهام اليوم</h3><button class="link-btn" data-nav="tasks">عرض الكل</button></header>
+            <div class="list" id="homeTasks"></div>
+          </section>
+          <section class="card">
+            <header class="card-head"><h3>أهدافي الحالية</h3><button class="link-btn" data-nav="goals">إدارة الأهداف</button></header>
+            <div class="list" id="homeGoals"></div>
+          </section>
+        </div>
+
+        <section class="card">
+          <header class="card-head"><h3>جدول اليوم الدراسي</h3><button class="link-btn" data-nav="schedule">الجدول الكامل</button></header>
+          <div class="list" id="homeSchedule"></div>
+        </section>
+      </section>
+
+      <section class="page" data-page="tasks">
+        <div class="page-head">
+          <div><p class="eyebrow">المهام اليومية</p><h1>مهام اليوم</h1></div>
+          <button class="btn btn-primary" id="btnAddTask"><svg class="ic"><use href="#i-plus"/></svg><span>إضافة مهمة</span></button>
+        </div>
+
+        <div class="toolbar card">
+          <div class="field">
+            <label for="taskDate">التاريخ</label>
+            <input type="date" id="taskDate">
+          </div>
+          <div class="field grow">
+            <label for="taskSearch">بحث</label>
+            <input type="search" id="taskSearch" placeholder="ابحث في المهام...">
+          </div>
+          <div class="field">
+            <label>الأولوية</label>
+            <div class="chips" id="taskPriorityFilter">
+              <button class="chip is-active" data-priority="all" type="button">الكل</button>
+              <button class="chip" data-priority="high" type="button">عالية</button>
+              <button class="chip" data-priority="medium" type="button">متوسطة</button>
+              <button class="chip" data-priority="low" type="button">منخفضة</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>الحالة</label>
+            <div class="chips" id="taskStatusFilter">
+              <button class="chip is-active" data-status="all" type="button">الكل</button>
+              <button class="chip" data-status="pending" type="button">قيد التنفيذ</button>
+              <button class="chip" data-status="done" type="button">منجزة</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="task-summary" id="taskSummary"></div>
+        <div class="task-list" id="taskList"></div>
+      </section>
+
+      <section class="page" data-page="schedule">
+        <div class="page-head">
+          <div><p class="eyebrow">الجدول الدراسي</p><h1>جدول الأسبوع</h1></div>
+          <button class="btn btn-primary" id="btnAddClass"><svg class="ic"><use href="#i-plus"/></svg><span>إضافة حصة</span></button>
+        </div>
+
+        <div class="schedule-meta" id="scheduleMeta"></div>
+
+        <div class="timetable-wrap card">
+          <div class="timetable" id="timetable"></div>
+        </div>
+      </section>
+
+      <section class="page" data-page="timer">
+        <div class="page-head">
+          <div><p class="eyebrow">تتبع الوقت</p><h1>مؤقت الإنجاز</h1></div>
+        </div>
+
+        <div class="grid-2 timer-grid">
+          <section class="card timer-card">
+            <div class="timer-ring-wrap">
+              <canvas id="timerRing" width="340" height="340"></canvas>
+              <div class="timer-center">
+                <div class="timer-display" id="timerDisplay">00:00:00</div>
+                <div class="timer-label" id="timerLabel">جاهز للبدء</div>
+              </div>
+            </div>
+
+            <div class="timer-controls">
+              <button class="btn btn-primary" id="btnTimerStart"><svg class="ic"><use href="#i-play"/></svg><span>ابدأ</span></button>
+              <button class="btn btn-ghost" id="btnTimerPause"><svg class="ic"><use href="#i-pause"/></svg><span>إيقاف مؤقت</span></button>
+              <button class="btn btn-danger-soft" id="btnTimerStop"><svg class="ic"><use href="#i-stop"/></svg><span>إنهاء وتسجيل</span></button>
+            </div>
+
+            <div class="timer-meta">
+              <div class="field">
+                <label for="timerCategory">نوع الجلسة</label>
+                <select id="timerCategory">
+                  <option value="work">عمل</option>
+                  <option value="study">دراسة</option>
+                  <option value="other">أخرى</option>
+                </select>
+              </div>
+              <div class="field grow">
+                <label for="timerNote">وصف الجلسة</label>
+                <input type="text" id="timerNote" placeholder="مثال: مراجعة الفصل الثالث">
+              </div>
+              <div class="field">
+                <label for="dailyGoalHours">الهدف اليومي (ساعات)</label>
+                <input type="number" id="dailyGoalHours" min="1" max="16" step="1" value="4">
+              </div>
+            </div>
+            <p class="hint" id="timerHint">تُحفظ الجلسة في السجل عند إنهاء المؤقت.</p>
+          </section>
+
+          <section class="card">
+            <header class="card-head"><h3>ملخص الوقت</h3></header>
+            <div class="stat-grid compact" id="timerStats"></div>
+            <header class="card-head mt"><h3>الجلسات المحفوظة</h3><button class="link-btn" id="btnClearSessions">مسح السجل</button></header>
+            <div class="list" id="sessionList"></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="page" data-page="goals">
+        <div class="page-head">
+          <div><p class="eyebrow">الأهداف</p><h1>أهدافي</h1></div>
+          <button class="btn btn-primary" id="btnAddGoal"><svg class="ic"><use href="#i-plus"/></svg><span>هدف جديد</span></button>
+        </div>
+        <div class="goal-grid" id="goalGrid"></div>
+      </section>
+
+      <section class="page" data-page="stats">
+        <div class="page-head">
+          <div><p class="eyebrow">الإحصائيات</p><h1>لوحة الأرقام</h1></div>
+          <button class="btn btn-ghost" id="btnResetData"><svg class="ic"><use href="#i-trash-2"/></svg><span>تصفير البيانات</span></button>
+        </div>
+
+        <div class="stat-grid" id="statsKpis"></div>
+
+        <div class="grid-2">
+          <section class="card">
+            <header class="card-head"><h3>ساعات الإنجاز — آخر 7 أيام</h3></header>
+            <div class="chart-box"><canvas id="chartHours"></canvas></div>
+          </section>
+          <section class="card">
+            <header class="card-head"><h3>نسبة إنجاز المهام — آخر 14 يوماً</h3></header>
+            <div class="chart-box"><canvas id="chartCompletion"></canvas></div>
+          </section>
+        </div>
+
+        <div class="grid-2">
+          <section class="card">
+            <header class="card-head"><h3>المهام المنجزة لكل يوم</h3></header>
+            <div class="chart-box"><canvas id="chartTasks"></canvas></div>
+          </section>
+          <section class="card">
+            <header class="card-head"><h3>توزيع ساعات العمل</h3></header>
+            <div class="chart-box"><canvas id="chartDonut"></canvas></div>
+          </section>
+        </div>
+
+        <div class="grid-2">
+          <section class="card">
+            <header class="card-head"><h3>الإنجاز حسب أيام الأسبوع</h3></header>
+            <div class="chart-box"><canvas id="chartWeekday"></canvas></div>
+          </section>
+          <section class="card">
+            <header class="card-head"><h3>الأهداف ومعدّل التقدّم</h3></header>
+            <div class="list" id="statsGoalList"></div>
+          </section>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <nav class="tabbar" aria-label="التنقل السريع">
+    <a class="tab" href="#/home" data-page="home"><svg class="ic"><use href="#i-home"/></svg><span>الرئيسية</span></a>
+    <a class="tab" href="#/tasks" data-page="tasks"><svg class="ic"><use href="#i-tasks"/></svg><span>المهام</span></a>
+    <a class="tab" href="#/timer" data-page="timer"><svg class="ic"><use href="#i-timer"/></svg><span>المؤقت</span></a>
+    <a class="tab" href="#/goals" data-page="goals"><svg class="ic"><use href="#i-goal"/></svg><span>الأهداف</span></a>
+    <a class="tab" href="#/stats" data-page="stats"><svg class="ic"><use href="#i-stats"/></svg><span>الأرقام</span></a>
+  </nav>
+</div>
+
+<div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+<div class="modal-root" id="modalRoot"></div>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+<script src="js/utils.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/state.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/tasks.js"></script>
+<script src="js/schedule.js"></script>
+<script src="js/goals.js"></script>
+<script src="js/timer.js"></script>
+<script src="js/stats.js"></script>
+<script src="js/home.js"></script>
+<script src="js/router.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
