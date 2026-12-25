@@ -63,6 +63,18 @@
       var def = (opts.actions || []).find(function (a) { return a.key === act; });
       if (def && def.onClick) {
         var res = def.onClick(close, wrap);
+        if (res && typeof res.then === 'function') {
+          var actionButtons = U.$$('[data-act]', wrap);
+          actionButtons.forEach(function (actionButton) { actionButton.disabled = true; });
+          Promise.resolve(res).then(function (outcome) {
+            if (outcome !== false) close();
+            else actionButtons.forEach(function (actionButton) { actionButton.disabled = false; });
+          }).catch(function (err) {
+            actionButtons.forEach(function (actionButton) { actionButton.disabled = false; });
+            toast('تعذّر حفظ التغيير: ' + (err && err.message ? err.message : 'خطأ غير معروف'), 'err');
+          });
+          return;
+        }
         if (res !== false) close();
       } else {
         close();

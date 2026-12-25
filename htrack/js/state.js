@@ -9,6 +9,7 @@
   var db = null;
   var listeners = [];
   var storageListenerInstalled = false;
+  var WRITE_LOCK = 'htrack.db.v1.write';
 
   function emit() { listeners.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } }); }
   function copy(value) { return JSON.parse(JSON.stringify(value)); }
@@ -56,37 +57,48 @@
       global.HT.UI.toast('تغيّرت البيانات في تبويب آخر؛ حدّثت الشاشة ولم أستبدل التعديل الآخر. أعد المحاولة.', 'err');
     }
   }
-  function persist(previous) {
-    var candidate = copy(db);
-    for (var attempt = 0; attempt < 3; attempt++) {
-      var snapshot;
-      try { snapshot = global.HT.Store.snapshot(); } catch (e) { snapshot = null; }
-      if (!snapshot) { db = previous; return false; }
-      var merged = mergeDatabase(previous, candidate, snapshot.db);
-      if (!merged) {
-        db = snapshot.db;
+  function notifyLockUnavailable() {
+    if (global.HT.UI && global.HT.UI.toast) {
+      global.HT.UI.toast('لم يُحفظ التغيير: هذا المتصفح لا يدعم قفل الكتابة الآمن بين التبويبات. افتح التطبيق بمتصفح حديث عبر HTTPS.', 'err');
+    }
+  }
+  function transaction(change, failure) {
+    var locks = global.navigator && global.navigator.locks;
+    if (!global.HT.Store.available || !locks || typeof locks.request !== 'function') {
+      notifyLockUnavailable();
+      return Promise.resolve(failure);
+    }
+    return locks.request(WRITE_LOCK, function () {
+      db = global.HT.Store.load();
+      var previous = copy(db);
+      var result;
+      try { result = change(); }
+      catch (err) { db = previous; throw err; }
+      if (result === null || result === false || result === undefined) {
+        db = previous;
+        return failure;
+      }
+      var saved = false;
+      try { saved = global.HT.Store.save(db) === true; } catch (err) { saved = false; }
+      if (!saved) {
+        db = previous;
+        return failure;
+      }
+      var persistedRaw = global.HT.Store.exportRaw();
+      if (persistedRaw !== JSON.stringify(db)) {
+        db = global.HT.Store.load();
         emit();
         notifyConflict();
-        return false;
+        return failure;
       }
-      var saved;
-      try { saved = global.HT.Store.compareAndSave(merged, snapshot.raw); } catch (e) { saved = false; }
-      if (saved === true) {
-        db = merged;
-        emit();
-        return true;
-      }
-      if (saved === false) { db = previous; return false; }
-    }
-    db = global.HT.Store.load();
-    emit();
-    notifyConflict();
-    return false;
-  }
-  function transaction(change, result, failure) {
-    var previous = copy(db);
-    change();
-    return persist(previous) ? result() : failure;
+      emit();
+      return result;
+    }).catch(function (err) {
+      db = global.HT.Store.load();
+      emit();
+      if (global.HT.UI && global.HT.UI.toast) global.HT.UI.toast('تعذّر إكمال الحفظ الآمن: ' + (err && err.message ? err.message : 'خطأ غير معروف'), 'err');
+      return failure;
+    });
   }
   function uid() { return U.uid(); }
   function object(value) { return !!value && typeof value === 'object' && !Array.isArray(value); }
@@ -123,7 +135,7 @@
     emit: emit,
 
     /* ---------- tasks ---------- */
-    addTask: function (data) {
+    addTask: async function (data) {
       if (!object(data) || !text(data.title, true) ||
           (data.notes !== undefined && !text(data.notes, false)) ||
           (data.priority !== undefined && !validPriority(data.priority)) ||
@@ -134,43 +146,54 @@
         date: data.date === undefined ? U.todayISO() : data.date,
         completed: false, completedAt: null, minutes: 0, createdAt: Date.now()
       };
-      return transaction(function () { db.tasks.push(task); }, function () { return task; }, null);
+      return transaction(function () { db.tasks.push(task); return task; }, null);
     },
-    updateTask: function (id, patch) {
-      var t = State.getTask(id);
-      if (!t || !object(patch) ||
+    updateTask: async function (id, patch) {
+      if (!object(patch) ||
           (patch.title !== undefined && !text(patch.title, true)) ||
           (patch.notes !== undefined && !text(patch.notes, false)) ||
           (patch.priority !== undefined && !validPriority(patch.priority)) ||
           (patch.date !== undefined && !validDate(patch.date))) return null;
       return transaction(function () {
+        var t = State.getTask(id);
+        if (!t) return null;
         if (patch.title !== undefined) t.title = patch.title.trim();
         if (patch.notes !== undefined) t.notes = patch.notes.trim();
         if (patch.priority !== undefined) t.priority = patch.priority;
         if (patch.date !== undefined) t.date = patch.date;
-      }, function () { return t; }, null);
+        return t;
+      }, null);
     },
-    toggleTask: function (id) {
-      var t = State.getTask(id);
-      if (!t) return null;
-      return transaction(function () { t.completed = !t.completed; t.completedAt = t.completed ? Date.now() : null; }, function () { return t; }, null);
+    toggleTask: async function (id) {
+      return transaction(function () {
+        var t = State.getTask(id);
+        if (!t) return null;
+        t.completed = !t.completed; t.completedAt = t.completed ? Date.now() : null;
+        return t;
+      }, null);
     },
-    logTaskTime: function (id, minutes) {
-      var t = State.getTask(id);
-      if (!t || !number(minutes, 0, Number.MAX_SAFE_INTEGER, false) || !number(t.minutes, 0, Number.MAX_SAFE_INTEGER, false) ||
-          t.minutes + minutes > Number.MAX_SAFE_INTEGER) return null;
-      return transaction(function () { t.minutes += minutes; }, function () { return t; }, null);
+    logTaskTime: async function (id, minutes) {
+      if (!number(minutes, 0, Number.MAX_SAFE_INTEGER, false)) return null;
+      return transaction(function () {
+        var t = State.getTask(id);
+        if (!t || !number(t.minutes, 0, Number.MAX_SAFE_INTEGER, false) || t.minutes + minutes > Number.MAX_SAFE_INTEGER) return null;
+        t.minutes += minutes;
+        return t;
+      }, null);
     },
-    removeTask: function (id) {
-      var i = db.tasks.findIndex(function (t) { return t.id === id; });
-      if (i < 0) return false;
-      return transaction(function () { db.tasks.splice(i, 1); }, function () { return true; }, false);
+    removeTask: async function (id) {
+      return transaction(function () {
+        var i = db.tasks.findIndex(function (t) { return t.id === id; });
+        if (i < 0) return null;
+        db.tasks.splice(i, 1);
+        return true;
+      }, false);
     },
     getTask: function (id) { return db.tasks.find(function (t) { return t.id === id; }) || null; },
     tasksFor: function (iso) { return db.tasks.filter(function (t) { return t.date === iso; }); },
 
     /* ---------- classes (study schedule) ---------- */
-    addClass: function (data) {
+    addClass: async function (data) {
       if (!object(data) || !text(data.subject, true) || !number(data.day, 0, 6, true) ||
           (data.start !== undefined && !validTime(data.start)) || (data.end !== undefined && !validTime(data.end)) ||
           (data.room !== undefined && !text(data.room, false)) ||
@@ -180,33 +203,38 @@
       if (start >= end) return null;
       var c = { id: uid(), subject: data.subject.trim(), day: data.day, start: start, end: end,
         room: data.room === undefined ? '' : data.room.trim(), color: data.color === undefined ? 0 : data.color };
-      return transaction(function () { db.classes.push(c); }, function () { return c; }, null);
+      return transaction(function () { db.classes.push(c); return c; }, null);
     },
-    updateClass: function (id, patch) {
-      var c = State.getClass(id);
-      if (!c || !object(patch) ||
+    updateClass: async function (id, patch) {
+      if (!object(patch) ||
           (patch.subject !== undefined && !text(patch.subject, true)) ||
           (patch.day !== undefined && !number(patch.day, 0, 6, true)) ||
           (patch.start !== undefined && !validTime(patch.start)) ||
           (patch.end !== undefined && !validTime(patch.end)) ||
           (patch.room !== undefined && !text(patch.room, false)) ||
           (patch.color !== undefined && !number(patch.color, 0, 3, true))) return null;
-      var newStart = patch.start === undefined ? c.start : patch.start;
-      var newEnd = patch.end === undefined ? c.end : patch.end;
-      if (newStart >= newEnd) return null;
       return transaction(function () {
+        var c = State.getClass(id);
+        if (!c) return null;
+        var newStart = patch.start === undefined ? c.start : patch.start;
+        var newEnd = patch.end === undefined ? c.end : patch.end;
+        if (newStart >= newEnd) return null;
         if (patch.subject !== undefined) c.subject = patch.subject.trim();
         if (patch.day !== undefined) c.day = patch.day;
         if (patch.start !== undefined) c.start = patch.start;
         if (patch.end !== undefined) c.end = patch.end;
         if (patch.room !== undefined) c.room = patch.room.trim();
         if (patch.color !== undefined) c.color = patch.color;
-      }, function () { return c; }, null);
+        return c;
+      }, null);
     },
-    removeClass: function (id) {
-      var i = db.classes.findIndex(function (c) { return c.id === id; });
-      if (i < 0) return false;
-      return transaction(function () { db.classes.splice(i, 1); }, function () { return true; }, false);
+    removeClass: async function (id) {
+      return transaction(function () {
+        var i = db.classes.findIndex(function (c) { return c.id === id; });
+        if (i < 0) return null;
+        db.classes.splice(i, 1);
+        return true;
+      }, false);
     },
     getClass: function (id) { return db.classes.find(function (c) { return c.id === id; }) || null; },
     classesFor: function (dayIdx) {
@@ -215,7 +243,7 @@
     },
 
     /* ---------- sessions (time tracking) ---------- */
-    addSession: function (data) {
+    addSession: async function (data) {
       if (!object(data) ||
           (data.label !== undefined && !text(data.label, false)) ||
           (data.category !== undefined && !validCategory(data.category)) ||
@@ -232,15 +260,18 @@
         startedAt: data.startedAt === undefined ? now : data.startedAt,
         endedAt: data.endedAt === undefined ? now : data.endedAt
       };
-      return transaction(function () { db.sessions.push(s); }, function () { return s; }, null);
+      return transaction(function () { db.sessions.push(s); return s; }, null);
     },
-    removeSession: function (id) {
-      var i = db.sessions.findIndex(function (s) { return s.id === id; });
-      if (i < 0) return false;
-      return transaction(function () { db.sessions.splice(i, 1); }, function () { return true; }, false);
+    removeSession: async function (id) {
+      return transaction(function () {
+        var i = db.sessions.findIndex(function (s) { return s.id === id; });
+        if (i < 0) return null;
+        db.sessions.splice(i, 1);
+        return true;
+      }, false);
     },
-    clearSessions: function () {
-      return transaction(function () { db.sessions = []; }, function () { return true; }, false);
+    clearSessions: async function () {
+      return transaction(function () { db.sessions = []; return true; }, false);
     },
     sessionsFor: function (iso) { return db.sessions.filter(function (s) { return s.date === iso; }); },
     sessionsThisWeek: function () {
@@ -248,13 +279,13 @@
       var start = U.weekStartISO(today);
       return db.sessions.filter(function (s) { return s.date >= start && s.date <= today; });
     },
-    setDailyGoalHours: function (hours) {
+    setDailyGoalHours: async function (hours) {
       if (!number(hours, 1, 16, false)) return false;
-      return transaction(function () { db.settings.dailyGoalHours = hours; }, function () { return true; }, false);
+      return transaction(function () { db.settings.dailyGoalHours = hours; return true; }, false);
     },
 
     /* ---------- goals ---------- */
-    addGoal: function (data) {
+    addGoal: async function (data) {
       if (!object(data) || !text(data.title, true) ||
           (data.description !== undefined && !text(data.description, false)) ||
           (data.targetDate !== undefined && !validDate(data.targetDate)) ||
@@ -270,51 +301,68 @@
         milestones: (data.milestones || []).map(function (m) { return { id: uid(), title: m.title.trim(), done: !!m.done }; }),
         createdAt: now, updatedAt: now
       };
-      return transaction(function () { db.goals.push(g); }, function () { return g; }, null);
+      return transaction(function () { db.goals.push(g); return g; }, null);
     },
-    updateGoal: function (id, patch) {
-      var g = State.getGoal(id);
-      if (!g || !object(patch) ||
+    updateGoal: async function (id, patch) {
+      if (!object(patch) ||
           (patch.title !== undefined && !text(patch.title, true)) ||
           (patch.description !== undefined && !text(patch.description, false)) ||
           (patch.targetDate !== undefined && !validDate(patch.targetDate)) ||
           (patch.progress !== undefined && !number(patch.progress, 0, 100, false))) return null;
       return transaction(function () {
+        var g = State.getGoal(id);
+        if (!g) return null;
         if (patch.title !== undefined) g.title = patch.title.trim();
         if (patch.description !== undefined) g.description = patch.description.trim();
         if (patch.targetDate !== undefined) g.targetDate = patch.targetDate;
         if (patch.progress !== undefined) g.progress = patch.progress;
         g.updatedAt = Date.now();
-      }, function () { return g; }, null);
+        return g;
+      }, null);
     },
-    setGoalProgress: function (id, value) {
-      var g = State.getGoal(id);
-      if (!g || !number(value, 0, 100, false)) return null;
-      return transaction(function () { g.progress = Math.round(value); g.updatedAt = Date.now(); }, function () { return g; }, null);
+    setGoalProgress: async function (id, value) {
+      if (!number(value, 0, 100, false)) return null;
+      return transaction(function () {
+        var g = State.getGoal(id);
+        if (!g) return null;
+        g.progress = Math.round(value); g.updatedAt = Date.now();
+        return g;
+      }, null);
     },
-    addMilestone: function (id, title) {
-      var g = State.getGoal(id);
-      if (!g || !text(title, true)) return null;
-      return transaction(function () { g.milestones.push({ id: uid(), title: title.trim(), done: false }); g.updatedAt = Date.now(); },
-        function () { return g; }, null);
+    addMilestone: async function (id, title) {
+      if (!text(title, true)) return null;
+      return transaction(function () {
+        var g = State.getGoal(id);
+        if (!g) return null;
+        g.milestones.push({ id: uid(), title: title.trim(), done: false }); g.updatedAt = Date.now();
+        return g;
+      }, null);
     },
-    toggleMilestone: function (goalId, milestoneId) {
-      var g = State.getGoal(goalId);
-      if (!g) return null;
-      var m = g.milestones.find(function (x) { return x.id === milestoneId; });
-      if (!m) return null;
-      return transaction(function () { m.done = !m.done; g.updatedAt = Date.now(); }, function () { return g; }, null);
+    toggleMilestone: async function (goalId, milestoneId) {
+      return transaction(function () {
+        var g = State.getGoal(goalId);
+        if (!g) return null;
+        var m = g.milestones.find(function (x) { return x.id === milestoneId; });
+        if (!m) return null;
+        m.done = !m.done; g.updatedAt = Date.now();
+        return g;
+      }, null);
     },
-    removeMilestone: function (goalId, milestoneId) {
-      var g = State.getGoal(goalId);
-      if (!g || !g.milestones.some(function (m) { return m.id === milestoneId; })) return null;
-      return transaction(function () { g.milestones = g.milestones.filter(function (m) { return m.id !== milestoneId; }); g.updatedAt = Date.now(); },
-        function () { return g; }, null);
+    removeMilestone: async function (goalId, milestoneId) {
+      return transaction(function () {
+        var g = State.getGoal(goalId);
+        if (!g || !g.milestones.some(function (m) { return m.id === milestoneId; })) return null;
+        g.milestones = g.milestones.filter(function (m) { return m.id !== milestoneId; }); g.updatedAt = Date.now();
+        return g;
+      }, null);
     },
-    removeGoal: function (id) {
-      var i = db.goals.findIndex(function (g) { return g.id === id; });
-      if (i < 0) return false;
-      return transaction(function () { db.goals.splice(i, 1); }, function () { return true; }, false);
+    removeGoal: async function (id) {
+      return transaction(function () {
+        var i = db.goals.findIndex(function (g) { return g.id === id; });
+        if (i < 0) return null;
+        db.goals.splice(i, 1);
+        return true;
+      }, false);
     },
     getGoal: function (id) { return db.goals.find(function (g) { return g.id === id; }) || null; },
     activeGoals: function () {
@@ -355,11 +403,12 @@
         pending: list.filter(function (t) { return !t.completed; }).length };
     },
     totalDoneTasks: function () { return db.tasks.filter(function (t) { return t.completed; }).length; },
-    reset: function () {
-      var previous = copy(db);
-      db = { version: 1, tasks: [], classes: [], sessions: [], goals: [],
-        settings: { dailyGoalHours: 4, createdAt: Date.now() } };
-      return persist(previous);
+    reset: async function () {
+      return transaction(function () {
+        db = { version: 1, tasks: [], classes: [], sessions: [], goals: [],
+          settings: { dailyGoalHours: 4, createdAt: Date.now() } };
+        return true;
+      }, false);
     }
   };
 

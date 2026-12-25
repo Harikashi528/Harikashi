@@ -66,8 +66,9 @@
       okLabel: 'حذف', danger: true
     }).then(function (ok) {
       if (!ok) return;
-      if (!S.removeGoal(goal.id)) return;
-      UI.toast('تم حذف الهدف', 'ok');
+      S.removeGoal(goal.id).then(function (removed) {
+        if (removed) UI.toast('تم حذف الهدف', 'ok');
+      });
     });
   }
 
@@ -102,9 +103,11 @@
               progress: U.clamp(Number(wrap.querySelector('#gProgress').value) || 0, 0, 100)
             };
             var saved = isEdit ? S.updateGoal(goal.id, payload) : S.addGoal(payload);
-            if (!saved) return false;
-            UI.toast(isEdit ? 'تم تحديث الهدف' : 'تم إنشاء الهدف', 'ok');
-            return true;
+            return saved.then(function (record) {
+              if (!record) return false;
+              UI.toast(isEdit ? 'تم تحديث الهدف' : 'تم إنشاء الهدف', 'ok');
+              return true;
+            });
           }
         }
       ]
@@ -125,9 +128,11 @@
           onClick: function (close, wrap) {
             var v = wrap.querySelector('#msTitle').value.trim();
             if (!v) { UI.toast('اكتب اسم الجانب الفرعي', 'err'); return false; }
-            if (!S.addMilestone(goal.id, v)) return false;
-            UI.toast('تمت الإضافة', 'ok');
-            return true;
+            return S.addMilestone(goal.id, v).then(function (record) {
+              if (!record) return false;
+              UI.toast('تمت الإضافة', 'ok');
+              return true;
+            });
           }
         }
       ]

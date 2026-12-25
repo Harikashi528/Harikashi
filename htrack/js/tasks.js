@@ -67,8 +67,9 @@
       okLabel: 'حذف', danger: true
     }).then(function (ok) {
       if (!ok) return;
-      if (!S.removeTask(task.id)) return;
-      UI.toast('تم حذف المهمة', 'ok');
+      S.removeTask(task.id).then(function (removed) {
+        if (removed) UI.toast('تم حذف المهمة', 'ok');
+      });
     });
   }
 
@@ -110,9 +111,11 @@
               date: wrap.querySelector('#fDate').value || U.todayISO()
             };
             var saved = isEdit ? S.updateTask(task.id, payload) : S.addTask(payload);
-            if (!saved) return false;
-            UI.toast(isEdit ? 'تم حفظ التعديلات' : 'تمت إضافة المهمة', 'ok');
-            return true;
+            return saved.then(function (record) {
+              if (!record) return false;
+              UI.toast(isEdit ? 'تم حفظ التعديلات' : 'تمت إضافة المهمة', 'ok');
+              return true;
+            });
           }
         }
       ]
@@ -145,9 +148,11 @@
           onClick: function (close, wrap) {
             var mins = Number(wrap.querySelector('#fMinutes').value);
             if (!mins || mins <= 0) { UI.toast('أدخل مدة صحيحة', 'err'); return false; }
-            if (!S.logTaskTime(task.id, mins)) return false;
-            UI.toast('تم تسجيل ' + U.fmtDuration(mins), 'ok');
-            return true;
+            return S.logTaskTime(task.id, mins).then(function (record) {
+              if (!record) return false;
+              UI.toast('تم تسجيل ' + U.fmtDuration(mins), 'ok');
+              return true;
+            });
           }
         }
       ]

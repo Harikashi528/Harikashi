@@ -82,10 +82,12 @@
               room: wrap.querySelector('#cRoom').value.trim(), color: Number(selectedColor)
             };
             var saved = isEdit ? S.updateClass(cls.id, payload) : S.addClass(payload);
-            if (!saved) return false;
-            UI.toast(isEdit ? 'تم تحديث الحصة' : 'تمت إضافة الحصة', 'ok');
-            if (conflict) UI.toast('تنبيه: يوجد تداخل مع «' + conflict.subject + '»', 'info');
-            return true;
+            return saved.then(function (record) {
+              if (!record) return false;
+              UI.toast(isEdit ? 'تم تحديث الحصة' : 'تمت إضافة الحصة', 'ok');
+              if (conflict) UI.toast('تنبيه: يوجد تداخل مع «' + conflict.subject + '»', 'info');
+              return true;
+            });
           }
         },
         (isEdit ? { key: 'del', label: 'حذف', kind: 'danger', onClick: function () {
@@ -94,7 +96,9 @@
             message: 'سيتم حذف حصة «' + cls.subject + '» من الجدول.',
             okLabel: 'حذف', danger: true
           }).then(function (ok) {
-            if (ok && S.removeClass(cls.id)) UI.toast('تم حذف الحصة', 'ok');
+            if (ok) return S.removeClass(cls.id).then(function (removed) {
+              if (removed) UI.toast('تم حذف الحصة', 'ok');
+            });
           });
           return true;
         } } : null)

@@ -20,7 +20,7 @@ function setup(initialValue) {
     removeItem(key) { values.delete(key); },
     failWrites: false
   };
-  const window = { HT: {} };
+  const window = { HT: {}, navigator: { locks: { request(_name, callback) { return Promise.resolve().then(callback); } } } };
   const context = vm.createContext({
     window, localStorage, console: { warn() {}, error() {} }, Date, Math, JSON, isFinite,
     Number, String, Object, Array, RegExp
@@ -47,68 +47,68 @@ function setup(initialValue) {
   return { state, store: window.HT.Store, localStorage, values };
 }
 
-test('successful writes return records and emit once', () => {
+test('successful writes return records and emit once', async () => {
   const { state } = setup();
   let emitted = 0;
   state.on(() => emitted++);
-  const task = state.addTask({ title: '  قراءة  ', date: '2026-12-22', priority: 'high' });
+  const task = await state.addTask({ title: '  قراءة  ', date: '2026-12-22', priority: 'high' });
   assert.equal(task.title, 'قراءة');
   assert.equal(state.db.tasks.length, 1);
   assert.equal(emitted, 1);
 });
 
-test('save failures return failure, do not emit, and roll back the live state', () => {
+test('save failures return failure, do not emit, and roll back the live state', async () => {
   const { state, localStorage } = setup();
-  const saved = state.addTask({ title: 'محفوظ', date: '2026-12-21' });
+  const saved = await state.addTask({ title: 'محفوظ', date: '2026-12-21' });
   const savedJSON = JSON.stringify(state.db);
   let emitted = 0;
   state.on(() => emitted++);
   localStorage.failWrites = true;
-  assert.equal(state.updateTask(saved.id, { title: 'غير محفوظ' }), null);
-  assert.equal(state.addTask({ title: 'لن يحفظ', date: '2026-12-21' }), null);
-  assert.equal(state.removeTask(saved.id), false);
+  assert.equal(await state.updateTask(saved.id, { title: 'غير محفوظ' }), null);
+  assert.equal(await state.addTask({ title: 'لن يحفظ', date: '2026-12-21' }), null);
+  assert.equal(await state.removeTask(saved.id), false);
   assert.equal(state.db.tasks[0].title, 'محفوظ');
   assert.equal(JSON.stringify(state.db), savedJSON);
   assert.equal(emitted, 0);
 });
 
-test('each record writer validates text, dates, numeric values and enumerated counters', () => {
+test('each record writer validates text, dates, numeric values and enumerated counters', async () => {
   const { state } = setup();
-  assert.equal(state.addTask({ title: ' ', date: '2026-02-30' }), null);
-  assert.equal(state.addTask({ title: 'ok', notes: 3 }), null);
-  assert.equal(state.addTask({ title: 'ok', priority: 'urgent' }), null);
-  assert.equal(state.addClass({ subject: 'رياضيات', day: 7 }), null);
-  assert.equal(state.addClass({ subject: 'رياضيات', day: 1, start: '25:00' }), null);
-  assert.equal(state.addClass({ subject: 'رياضيات', day: 1, color: 4 }), null);
-  assert.equal(state.addSession({ label: 'جلسة', seconds: -1 }), null);
-  assert.equal(state.addSession({ label: 'جلسة', date: 'yesterday' }), null);
-  assert.equal(state.addSession({ category: 'invalid' }), null);
-  assert.equal(state.addGoal({ title: 'هدف', targetDate: '2026-02-29' }), null);
-  assert.equal(state.addGoal({ title: 'هدف', progress: 101 }), null);
-  assert.equal(state.addGoal({ title: 'هدف', milestones: [{ title: 12 }] }), null);
+  assert.equal(await state.addTask({ title: ' ', date: '2026-02-30' }), null);
+  assert.equal(await state.addTask({ title: 'ok', notes: 3 }), null);
+  assert.equal(await state.addTask({ title: 'ok', priority: 'urgent' }), null);
+  assert.equal(await state.addClass({ subject: 'رياضيات', day: 7 }), null);
+  assert.equal(await state.addClass({ subject: 'رياضيات', day: 1, start: '25:00' }), null);
+  assert.equal(await state.addClass({ subject: 'رياضيات', day: 1, color: 4 }), null);
+  assert.equal(await state.addSession({ label: 'جلسة', seconds: -1 }), null);
+  assert.equal(await state.addSession({ label: 'جلسة', date: 'yesterday' }), null);
+  assert.equal(await state.addSession({ category: 'invalid' }), null);
+  assert.equal(await state.addGoal({ title: 'هدف', targetDate: '2026-02-29' }), null);
+  assert.equal(await state.addGoal({ title: 'هدف', progress: 101 }), null);
+  assert.equal(await state.addGoal({ title: 'هدف', milestones: [{ title: 12 }] }), null);
   assert.equal(state.db.tasks.length + state.db.classes.length + state.db.sessions.length + state.db.goals.length, 0);
 });
 
-test('updates validate before mutation and preserve allowed existing values', () => {
+test('updates validate before mutation and preserve allowed existing values', async () => {
   const { state } = setup();
-  const task = state.addTask({ title: 'مهمة', date: '2026-12-21', notes: 'ملاحظة', priority: 'low' });
-  assert.equal(state.updateTask(task.id, { date: '' }), null);
+  const task = await state.addTask({ title: 'مهمة', date: '2026-12-21', notes: 'ملاحظة', priority: 'low' });
+  assert.equal(await state.updateTask(task.id, { date: '' }), null);
   assert.equal(state.getTask(task.id).date, '2026-12-21');
-  const cls = state.addClass({ subject: 'لغة', day: 6, start: '07:30', end: '08:30', color: 3 });
-  assert.equal(state.updateClass(cls.id, { color: -1 }), null);
+  const cls = await state.addClass({ subject: 'لغة', day: 6, start: '07:30', end: '08:30', color: 3 });
+  assert.equal(await state.updateClass(cls.id, { color: -1 }), null);
   assert.deepEqual(JSON.parse(JSON.stringify(state.getClass(cls.id))), {
     id: cls.id, subject: 'لغة', day: 6, start: '07:30', end: '08:30', room: '', color: 3
   });
-  const session = state.addSession({ category: 'other', seconds: 2.5, date: '2026-12-21', startedAt: 0, endedAt: 5 });
+  const session = await state.addSession({ category: 'other', seconds: 2.5, date: '2026-12-21', startedAt: 0, endedAt: 5 });
   assert.equal(session.seconds, 2.5);
   assert.equal(session.startedAt, 0);
-  const goal = state.addGoal({ title: 'هدف', progress: 65, targetDate: '2027-01-15' });
+  const goal = await state.addGoal({ title: 'هدف', progress: 65, targetDate: '2027-01-15' });
   assert.equal(goal.progress, 65);
-  assert.equal(state.setGoalProgress(goal.id, 65.5).progress, 66);
-  assert.equal(state.setGoalProgress(goal.id, 100.5), null);
+  assert.equal((await state.setGoalProgress(goal.id, 65.5)).progress, 66);
+  assert.equal(await state.setGoalProgress(goal.id, 100.5), null);
 });
 
-test('restore keeps valid records and repairs bad optional fields independently', () => {
+test('restore keeps valid records and repairs bad optional fields independently', async () => {
   const raw = {
     version: 1,
     tasks: [
@@ -138,30 +138,30 @@ test('restore keeps valid records and repairs bad optional fields independently'
   assert.equal(state.db.goals[0].milestones.length, 1);
 });
 
-test('raw legacy data is backed up before a later successful normalized write', () => {
+test('raw legacy data is backed up before a later successful normalized write', async () => {
   const raw = { version: 1, tasks: [{ id: 'legacy', title: 'مهمة قديمة', date: '2026-12-21', notes: null }] };
   const rawText = JSON.stringify(raw);
   const { state, values } = setup(raw);
   assert.equal(values.get('htrack.db.v1'), rawText, 'loading alone leaves the saved bytes untouched');
 
-  assert.ok(state.addTask({ title: 'مهمة جديدة', date: '2026-12-21' }));
+  assert.ok(await state.addTask({ title: 'مهمة جديدة', date: '2026-12-21' }));
   assert.equal(values.get('htrack.db.v1.backup'), rawText, 'the original is preserved before normalized data replaces it');
   assert.equal(JSON.parse(values.get('htrack.db.v1')).tasks[0].notes, '');
 });
 
-test('bulk actions and reset report persistence outcomes', () => {
+test('bulk actions and reset report persistence outcomes', async () => {
   const { state, localStorage } = setup();
-  const session = state.addSession({ label: 'جلسة' });
+  const session = await state.addSession({ label: 'جلسة' });
   assert.ok(session);
-  assert.equal(state.clearSessions(), true);
+  assert.equal(await state.clearSessions(), true);
   assert.equal(state.db.sessions.length, 0);
-  const task = state.addTask({ title: 'محفوظ' });
+  const task = await state.addTask({ title: 'محفوظ' });
   localStorage.failWrites = true;
-  assert.equal(state.reset(), false);
+  assert.equal(await state.reset(), false);
   assert.equal(state.db.tasks[0].id, task.id);
 });
 
-test('week session helper excludes future dates and daily goal changes are atomic', () => {
+test('week session helper excludes future dates and daily goal changes are atomic', async () => {
   const { state, localStorage } = setup({
     sessions: [
       { id: 'before', label: 'قبل', category: 'work', seconds: 10, date: '2026-12-18', startedAt: 1, endedAt: 2 },
@@ -170,15 +170,15 @@ test('week session helper excludes future dates and daily goal changes are atomi
     ]
   });
   assert.deepEqual(state.sessionsThisWeek().map(session => session.id), ['this-week']);
-  assert.equal(state.setDailyGoalHours(6), true);
+  assert.equal(await state.setDailyGoalHours(6), true);
   assert.equal(state.db.settings.dailyGoalHours, 6);
   localStorage.failWrites = true;
-  assert.equal(state.setDailyGoalHours(8), false);
+  assert.equal(await state.setDailyGoalHours(8), false);
   assert.equal(state.db.settings.dailyGoalHours, 6);
-  assert.equal(state.setDailyGoalHours(20), false);
+  assert.equal(await state.setDailyGoalHours(20), false);
 });
 
-test('timer and task minutes are independent and future-dated values are excluded', () => {
+test('timer and task minutes are independent and future-dated values are excluded', async () => {
   const { state } = setup({
     sessions: [
       { id: 'today-session', label: 'اليوم', category: 'work', seconds: 300, date: '2026-12-21', startedAt: 1, endedAt: 2 },
@@ -197,9 +197,9 @@ test('timer and task minutes are independent and future-dated values are exclude
   assert.equal(state.taskLoggedMinutesOn('2026-12-22'), 0);
 });
 
-test('Store.save reports boolean outcomes and keeps the last persisted value on failure', () => {
+test('Store.save reports boolean outcomes and keeps the last persisted value on failure', async () => {
   const { state, store, localStorage, values } = setup();
-  state.addTask({ title: 'ثابت', date: '2026-12-21' });
+  await state.addTask({ title: 'ثابت', date: '2026-12-21' });
   const previouslySaved = values.get('htrack.db.v1');
   assert.equal(store.save(state.db), true);
   localStorage.failWrites = true;

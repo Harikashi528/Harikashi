@@ -16,8 +16,9 @@
         okLabel: 'تصفير نهائي', danger: true
       }).then(function (ok) {
         if (!ok) return;
-        if (!S.reset()) return;
-        UI.toast('تم تصفير البيانات', 'ok');
+        S.reset().then(function (reset) {
+          if (reset) UI.toast('تم تصفير البيانات', 'ok');
+        });
       });
     });
   }

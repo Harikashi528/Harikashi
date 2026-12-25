@@ -265,12 +265,37 @@ def main():
         tab_b = ctx.new_page()
         tab_b.goto(BASE)
         tab_b.wait_for_timeout(900)
-        page.evaluate("() => window.HT.State.addTask({title:'مزامنة تبويب A', date:window.HT.Utils.todayISO()})")
-        tab_b.wait_for_timeout(350)
-        check('Second tab receives storage update', tab_b.evaluate("() => window.HT.State.db.tasks.some(t => t.title === 'مزامنة تبويب A')"))
-        tab_b.evaluate("() => window.HT.State.addGoal({title:'هدف تبويب B'})")
+        page.evaluate("""() => {
+            window.__lockHeld = false;
+            window.__holdWriteLock = navigator.locks.request('htrack.db.v1.write', async () => {
+                window.__lockHeld = true;
+                await new Promise(resolve => { window.__releaseWriteLock = resolve; });
+            });
+        }""")
+        page.wait_for_function('window.__lockHeld === true')
+        page.evaluate("""() => {
+            window.__writeA = window.HT.State.addTask({title:'مزامنة تبويب A', date:window.HT.Utils.todayISO()});
+            window.__writeADone = false;
+            window.__writeA.then(() => { window.__writeADone = true; });
+        }""")
+        tab_b.evaluate("""() => {
+            window.__writeB = window.HT.State.addGoal({title:'هدف تبويب B'});
+            window.__writeBDone = false;
+            window.__writeB.then(() => { window.__writeBDone = true; });
+        }""")
+        page.wait_for_timeout(150)
+        check('Concurrent tab write waits for the exclusive lock', not tab_b.evaluate('() => window.__writeBDone'))
+        page.evaluate('() => window.__releaseWriteLock()')
+        page.evaluate('() => window.__holdWriteLock')
+        page.evaluate('async () => await window.__writeA')
+        tab_b.evaluate('async () => await window.__writeB')
         page.wait_for_timeout(350)
-        check('First tab retains the other tab disjoint write', page.evaluate("() => window.HT.State.db.goals.some(g => g.title === 'هدف تبويب B')"))
+        check('Second tab receives storage update', tab_b.evaluate("() => window.HT.State.db.tasks.some(t => t.title === 'مزامنة تبويب A')"))
+        check('First tab receives storage update', page.evaluate("() => window.HT.State.db.goals.some(g => g.title === 'هدف تبويب B')"))
+        persisted_cross_tab = page.evaluate("() => JSON.parse(localStorage.getItem('htrack.db.v1'))")
+        check('Both truly concurrent writes remain in persisted data',
+              any(t['title'] == 'مزامنة تبويب A' for t in persisted_cross_tab['tasks']) and
+              any(g['title'] == 'هدف تبويب B' for g in persisted_cross_tab['goals']))
 
         # ---- screenshots ----
         screenshot_dir = os.environ.get('H_TRACK_E2E_SCREENSHOTS', '/tmp/htrack-e2e/screenshots')

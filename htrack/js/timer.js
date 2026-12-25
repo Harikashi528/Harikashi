@@ -125,7 +125,7 @@
       var secs = elapsedSeconds();
       if (secs < 1) { UI.toast('لا توجد مدة مسجّلة لإنهائها', 'err'); return; }
       var label = (document.getElementById('timerNote').value || '').trim() || CATEGORY[state.category];
-      var savedSession = S.addSession({
+      S.addSession({
         label: label,
         category: state.category,
         seconds: secs,
@@ -133,20 +133,21 @@
         date: U.toISO(new Date(state.startedAt || (Date.now() - secs * 1000))),
         startedAt: state.startedAt || (Date.now() - secs * 1000),
         endedAt: Date.now()
-      });
-      if (!savedSession) return;
-      state.status = 'idle';
-      state.elapsed = 0;
-      state.segStart = 0;
-      state.startedAt = null;
-      if (!save()) {
-        try { localStorage.removeItem(KEY); } catch (e) { /* the prior active snapshot may remain unavailable to clear */ }
+      }).then(function (savedSession) {
+        if (!savedSession) return;
+        state.status = 'idle';
+        state.elapsed = 0;
+        state.segStart = 0;
+        state.startedAt = null;
+        if (!save()) {
+          try { localStorage.removeItem(KEY); } catch (e) { /* the prior active snapshot may remain unavailable to clear */ }
+          tick();
+          UI.toast('حُفظت الجلسة، لكن تعذّر حفظ حالة المؤقت النهائية.', 'err');
+          return;
+        }
         tick();
-        UI.toast('حُفظت الجلسة، لكن تعذّر حفظ حالة المؤقت النهائية.', 'err');
-        return;
-      }
-      tick();
-      UI.toast('تم تسجيل الجلسة: ' + U.fmtClock(secs), 'ok');
+        UI.toast('تم تسجيل الجلسة: ' + U.fmtClock(secs), 'ok');
+      });
     });
 
     document.getElementById('btnClearSessions').addEventListener('click', function () {
@@ -157,16 +158,18 @@
         okLabel: 'مسح الكل', danger: true
       }).then(function (ok) {
         if (!ok) return;
-        if (!S.clearSessions()) return;
-        UI.toast('تم مسح السجل', 'ok');
+        S.clearSessions().then(function (cleared) {
+          if (cleared) UI.toast('تم مسح السجل', 'ok');
+        });
       });
     });
 
     document.getElementById('sessionList').addEventListener('click', function (e) {
       var btn = e.target.closest('[data-del-session]');
       if (!btn) return;
-      if (!S.removeSession(btn.getAttribute('data-del-session'))) return;
-      UI.toast('تم حذف الجلسة', 'ok');
+      S.removeSession(btn.getAttribute('data-del-session')).then(function (removed) {
+        if (removed) UI.toast('تم حذف الجلسة', 'ok');
+      });
     });
 
     tick();

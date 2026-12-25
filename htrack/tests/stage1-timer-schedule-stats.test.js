@@ -74,12 +74,12 @@ function makeTimerContext(options = {}) {
   };
   const S = {
     db: { settings: { dailyGoalHours: 4 }, sessions },
-    addSession(data) { if (options.failSessionSave) return null; sessions.push(data); return data; },
+    addSession(data) { if (options.failSessionSave) return Promise.resolve(null); sessions.push(data); return Promise.resolve(data); },
     sessionsFor(date) { return sessions.filter(s => s.date === date); },
     sessionsThisWeek() { const start = weekStartISO(U.todayISO()); return sessions.filter(s => s.date >= start); },
     achievementMinutesOn() { return 0; },
-    clearSessions() { sessions.length = 0; },
-    removeSession() {}
+    clearSessions() { sessions.length = 0; return Promise.resolve(true); },
+    removeSession() { return Promise.resolve(true); }
   };
   const window = { HT: { Utils: U, State: S, UI: ui, Charts: { ring() {} } } };
   const sandbox = {
@@ -105,23 +105,23 @@ function makeTimerContext(options = {}) {
     window, storage, sessions, sessionCards, toastMessages, elements,
     advance(ms) { now += ms; }, now() { return now; },
     init() { window.HT.Timer.init(); }, render() { window.HT.Timer.render(); },
-    click(id) { const el = element(id); assert.equal(typeof el.handlers.click, 'function', `${id} click handler exists`); el.handlers.click(); },
+    click(id) { const el = element(id); assert.equal(typeof el.handlers.click, 'function', `${id} click handler exists`); return el.handlers.click(); },
     state() { return window.HT.Timer.state; },
     saved() { return JSON.parse(storage.get('htrack.timer.v1')); }
   };
 }
 
-test('timer persists the original start timestamp across pause, reload, resume, and midnight stop', () => {
+test('timer persists the original start timestamp across pause, reload, resume, and midnight stop', async () => {
   const storage = new Map();
   const ctx = makeTimerContext({ storage, now: new Date(2026, 11, 21, 23, 59, 30).getTime() });
   const originalStart = ctx.now();
   ctx.init();
-  ctx.click('btnTimerStart');
+  await ctx.click('btnTimerStart');
   assert.equal(ctx.state().startedAt, originalStart);
   assert.equal(ctx.saved().startedAt, originalStart);
 
   ctx.advance(10_000);
-  ctx.click('btnTimerPause');
+  await ctx.click('btnTimerPause');
   assert.equal(ctx.state().status, 'paused');
   assert.equal(ctx.state().elapsed, 10);
   assert.equal(ctx.state().startedAt, originalStart);
@@ -133,7 +133,7 @@ test('timer persists the original start timestamp across pause, reload, resume, 
   assert.equal(reloaded.state().elapsed, 10);
   assert.equal(reloaded.state().startedAt, originalStart);
 
-  reloaded.click('btnTimerStart');
+  await reloaded.click('btnTimerStart');
   assert.equal(reloaded.state().startedAt, originalStart);
   reloaded.advance(30_000);
   const runningReload = makeTimerContext({ storage, now: reloaded.now() });
@@ -144,7 +144,7 @@ test('timer persists the original start timestamp across pause, reload, resume, 
   assert.equal(runningReload.state().segStart, reloaded.now() - 30_000);
 
   runningReload.advance(35_000);
-  runningReload.click('btnTimerStop');
+  await runningReload.click('btnTimerStop');
   assert.equal(runningReload.sessions.length, 1);
   assert.equal(runningReload.sessions[0].seconds, 75);
   assert.equal(runningReload.sessions[0].startedAt, originalStart);
@@ -154,7 +154,7 @@ test('timer persists the original start timestamp across pause, reload, resume, 
   assert.equal(runningReload.state().startedAt, null);
 });
 
-test('timer restoration sanitizes invalid status and numeric/category values', () => {
+test('timer restoration sanitizes invalid status and numeric/category values', async () => {
   const ctx = makeTimerContext({
     now: new Date(2026, 11, 21, 12).getTime(),
     savedState: { status: 'broken', elapsed: -25, segStart: 'bad', startedAt: 'bad', category: 'unsafe', label: 123 }
@@ -168,12 +168,12 @@ test('timer restoration sanitizes invalid status and numeric/category values', (
   assert.equal(ctx.state().label, '');
 });
 
-test('a failed session save keeps the timer state and does not announce a recorded session', () => {
+test('a failed session save keeps the timer state and does not announce a recorded session', async () => {
   const ctx = makeTimerContext({ failSessionSave: true, now: new Date(2026, 11, 21, 12).getTime() });
   ctx.init();
-  ctx.click('btnTimerStart');
+  await ctx.click('btnTimerStart');
   ctx.advance(2_000);
-  ctx.click('btnTimerStop');
+  await ctx.click('btnTimerStop');
 
   assert.equal(ctx.sessions.length, 0);
   assert.equal(ctx.state().status, 'running');
@@ -181,25 +181,25 @@ test('a failed session save keeps the timer state and does not announce a record
   assert.equal(ctx.toastMessages.some(message => message.startsWith('تم تسجيل الجلسة:')), false);
 });
 
-test('a failed timer-state write does not announce a successful start', () => {
+test('a failed timer-state write does not announce a successful start', async () => {
   const failTimerSave = { value: true };
   const ctx = makeTimerContext({ failTimerSave, now: new Date(2026, 11, 21, 12).getTime() });
   ctx.init();
-  ctx.click('btnTimerStart');
+  await ctx.click('btnTimerStart');
 
   assert.equal(ctx.state().status, 'idle');
   assert.equal(ctx.toastMessages.includes('بدأت الجلسة'), false);
   assert.ok(ctx.toastMessages.some(message => message.includes('تعذّر حفظ حالة المؤقت')));
 });
 
-test('if the timer reset cannot persist after the session is saved, it clears the stale timer snapshot', () => {
+test('if the timer reset cannot persist after the session is saved, it clears the stale timer snapshot', async () => {
   const failTimerSave = { value: false };
   const ctx = makeTimerContext({ failTimerSave, now: new Date(2026, 11, 21, 12).getTime() });
   ctx.init();
-  ctx.click('btnTimerStart');
+  await ctx.click('btnTimerStart');
   ctx.advance(2_000);
   failTimerSave.value = true;
-  ctx.click('btnTimerStop');
+  await ctx.click('btnTimerStop');
 
   assert.equal(ctx.sessions.length, 1, 'the session record remains saved');
   assert.equal(ctx.state().status, 'idle');
@@ -208,7 +208,7 @@ test('if the timer reset cannot persist after the session is saved, it clears th
   assert.ok(ctx.toastMessages.some(message => message.includes('حُفظت الجلسة، لكن')));
 });
 
-test('timer weekly summary excludes future-dated sessions', () => {
+test('timer weekly summary excludes future-dated sessions', async () => {
   const today = '2026-12-21';
   const ctx = makeTimerContext({
     now: new Date(2026, 11, 21, 12).getTime(),
@@ -226,7 +226,7 @@ test('timer weekly summary excludes future-dated sessions', () => {
   assert.equal(today, '2026-12-21');
 });
 
-test('schedule overlap uses half-open intervals for containment, extension, adjacency, and edit exclusion', () => {
+test('schedule overlap uses half-open intervals for containment, extension, adjacency, and edit exclusion', async () => {
   const window = { HT: { Utils: { toMinutes: value => {
     const [h, m] = value.split(':').map(Number);
     return h * 60 + m;
@@ -298,7 +298,7 @@ function makeStatsContext() {
   return { window, chartCalls, cards, elements };
 }
 
-test('stats include current-week data only through today and leave empty chart days null', () => {
+test('stats include current-week data only through today and leave empty chart days null', async () => {
   const ctx = makeStatsContext();
   ctx.window.HT.Pages.stats.render();
 
